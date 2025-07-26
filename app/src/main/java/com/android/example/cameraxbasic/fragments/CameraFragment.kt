@@ -34,7 +34,6 @@ import android.widget.Toast
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.concurrent.futures.await
-import androidx.core.view.setPadding
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -46,15 +45,11 @@ import com.android.example.cameraxbasic.R
 import com.android.example.cameraxbasic.databinding.CameraUiContainerBinding
 import com.android.example.cameraxbasic.databinding.FragmentCameraBinding
 
-import com.android.example.cameraxbasic.oss.ImageBedUploadService
+import com.android.example.cameraxbasic.http.HttpImageBedService
 import com.android.example.cameraxbasic.utils.ImageUrlManager
-import com.android.example.cameraxbasic.oss.OSSServiceDiagnostic
 import com.android.example.cameraxbasic.audio.SoundEffectManager
 import com.android.example.cameraxbasic.config.AnimationConfig
 import com.android.example.cameraxbasic.utils.MediaStoreUtils
-import com.android.example.cameraxbasic.utils.simulateClick
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.RequestOptions
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
@@ -95,7 +90,7 @@ class CameraFragment : Fragment() {
     private var isRestoringVolume: Boolean = false  // 是否正在恢复音量
     private var volumeRestoreHandler: android.os.Handler? = null
     
-    private lateinit var imageBedUploadService: ImageBedUploadService
+    private lateinit var imageBedUploadService: HttpImageBedService
     private lateinit var imageUrlManager: ImageUrlManager
     private lateinit var soundEffectManager: SoundEffectManager
 
@@ -252,8 +247,8 @@ class CameraFragment : Fragment() {
         requireContext().registerReceiver(volumeChangeReceiver, volumeFilter)
         
         // Initialize image bed upload service
-        imageBedUploadService = ImageBedUploadService(requireContext())
-        
+        imageBedUploadService = HttpImageBedService(requireContext())
+
         // Initialize image URL manager
         imageUrlManager = ImageUrlManager(requireContext())
         
@@ -515,8 +510,6 @@ class CameraFragment : Fragment() {
         // Update volume display
         updateVolumeDisplay()
         
-        // 日志功能已移除，专注于核心功能
-
         // Set up black overlay click listener
         cameraUiContainerBinding?.blackOverlay?.setOnClickListener {
             takePicture()
@@ -525,29 +518,6 @@ class CameraFragment : Fragment() {
         // Set up toggle overlay button
         cameraUiContainerBinding?.toggleOverlayButton?.setOnClickListener {
             toggleBlackOverlay()
-        }
-        
-        // 长按进行OSS服务诊断（输出到logcat）
-        cameraUiContainerBinding?.toggleOverlayButton?.setOnLongClickListener {
-            lifecycleScope.launch {
-                try {
-                    val diagnostic = OSSServiceDiagnostic(requireContext())
-                    val report = diagnostic.diagnoseOSSService()
-                    
-                    // 显示诊断完成提示
-                    requireActivity().runOnUiThread {
-                        Toast.makeText(requireContext(), "OSS诊断完成，请查看logcat", Toast.LENGTH_LONG).show()
-                    }
-                    
-                    Log.i(TAG, "OSS诊断报告:\n$report")
-                } catch (e: Exception) {
-                    Log.e(TAG, "OSS诊断失败", e)
-                    requireActivity().runOnUiThread {
-                        Toast.makeText(requireContext(), "诊断失败: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-            true
         }
     }
 
@@ -702,31 +672,31 @@ class CameraFragment : Fragment() {
                     val savedUri = output.savedUri
                     Log.d(TAG, "Photo capture succeeded: $savedUri")
 
-                    // 上传图片到OSS
+                    // 上传图片到HTTP图床
                     savedUri?.let { uri ->
                         lifecycleScope.launch {
                             try {
                                 val imageUrl = imageBedUploadService.uploadImage(uri)
                                 if (imageUrl != null) {
-                                    Log.d(TAG, "图片上传OSS成功: $imageUrl")
-                                    
+                                    Log.d(TAG, "图片上传HTTP图床成功: $imageUrl")
+
                                     // 处理上传成功后的逻辑
                                     onImageUploadSuccess(imageUrl)
                                     
                                     // 在主线程显示上传成功消息
                                     requireActivity().runOnUiThread {
-                                        Toast.makeText(requireContext(), "上传成功: $imageUrl", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(requireContext(), "图片上传成功", Toast.LENGTH_SHORT).show()
                                     }
                                 } else {
-                                    Log.e(TAG, "图片上传OSS失败")
+                                    Log.e(TAG, "图片上传HTTP图床失败")
                                     requireActivity().runOnUiThread {
-                                        Toast.makeText(requireContext(), "图片上传失败", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(requireContext(), "HTTP图片上传失败", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             } catch (e: Exception) {
-                                Log.e(TAG, "上传图片异常", e)
+                                Log.e(TAG, "上传图片到HTTP图床异常", e)
                                 requireActivity().runOnUiThread {
-                                    Toast.makeText(requireContext(), "上传异常: ${e.message}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(requireContext(), "HTTP上传异常: ${e.message}", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
