@@ -113,10 +113,6 @@ adb logcat | grep "持续时间"
 - `camera_ui_container.xml` - 使用新的动画View
 - `camera_ui_container.xml` (横屏) - 使用新的动画View
 
-### 保留文件
-- `ImprovedWebPAnimationView.kt` - 作为备用方案
-- `WebPAnimationView.kt` - 作为参考
-
 ## 🚀 优势
 
 1. **简单可靠**: 不依赖复杂的回调机制

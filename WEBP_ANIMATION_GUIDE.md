@@ -16,7 +16,7 @@ app/src/main/res/drawable/analyze.webp
 ### 动画播放
 - **自动触发**: 每次拍照时自动播放动画
 - **全屏显示**: 动画覆盖整个屏幕
-- **自动结束**: 动画播放完成后自动隐藏
+- **自动结束**: 达到配置的播放时间后自动隐藏
 - **性能优化**: 使用Android原生AnimatedImageDrawable（API 28+）
 
 ### 兼容性处理
@@ -36,12 +36,12 @@ app/src/main/res/drawable/analyze.webp
 1. 用户触发拍照
 2. 立即开始播放WebP动画
 3. 同时进行拍照和上传
-4. 动画播放完成后自动隐藏
+4. 达到配置的播放时间后自动隐藏
 
 ## ⚙️ 技术实现
 
 ### 核心组件
-- **WebPAnimationView**: 自定义WebP动画播放器
+- **SimpleWebPAnimationView**: 自定义WebP动画播放器
 - **AnimatedImageDrawable**: Android原生动画支持（API 28+）
 - **降级处理**: 低版本设备的兼容性支持
 
@@ -55,22 +55,12 @@ webpAnimation.stopAnimation()
 
 // 检查播放状态
 val isPlaying = webpAnimation.isPlaying()
-
-// 设置播放完成回调
-webpAnimation.setOnAnimationEndListener {
-    // 动画播放完成
-}
 ```
 
 ## 🔧 自定义配置
 
 ### 修改动画持续时间
-在`WebPAnimationView.kt`中修改：
-```kotlin
-private fun estimateAnimationDuration(): Long {
-    return 2000L // 修改为你的动画实际时长（毫秒）
-}
-```
+在 `AnimationConfig.kt` 中按动画的实际时长调整 `WEBP_ANIMATION_DURATION`（毫秒）。
 
 ### 替换动画文件
 1. 将新的WebP动画文件重命名为`analyze.webp`
@@ -78,9 +68,9 @@ private fun estimateAnimationDuration(): Long {
 3. 重新构建应用
 
 ### 调整显示效果
-在布局文件中修改WebPAnimationView的属性：
+在布局文件中调整 `SimpleWebPAnimationView` 的属性：
 ```xml
-<com.android.example.cameraxbasic.views.WebPAnimationView
+<com.android.example.cameraxbasic.views.SimpleWebPAnimationView
     android:id="@+id/webp_animation"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -128,7 +118,7 @@ private fun estimateAnimationDuration(): Long {
 ### 调试日志
 ```bash
 # 查看WebP动画相关日志
-adb logcat | grep "WebPAnimationView"
+adb logcat | grep "SimpleWebPAnimation"
 
 # 查看拍摄动画日志
 adb logcat | grep "开始播放WebP拍摄动画"
