@@ -24,6 +24,8 @@ import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.view.KeyEvent
@@ -47,6 +49,7 @@ import com.android.example.cameraxbasic.databinding.FragmentCameraBinding
 
 import com.android.example.cameraxbasic.http.HttpImageBedService
 import com.android.example.cameraxbasic.utils.ImageUrlManager
+import com.android.example.cameraxbasic.audio.MediaVolume
 import com.android.example.cameraxbasic.audio.SoundEffectManager
 import com.android.example.cameraxbasic.config.AnimationConfig
 import com.android.example.cameraxbasic.utils.MediaStoreUtils
@@ -81,15 +84,19 @@ class CameraFragment : Fragment() {
 
     private lateinit var mediaStoreUtils: MediaStoreUtils
     
-    private lateinit var audioManager: AudioManager
-    private var currentVolume: Int = 0
     private var isBlackOverlayVisible: Boolean = true
-    
-    // 音量恢复相关变量
-    private var previousVolume: Int = 0  // 拍摄前的音量
-    private var isRestoringVolume: Boolean = false  // 是否正在恢复音量
-    private var volumeRestoreHandler: android.os.Handler? = null
-    
+    private lateinit var mediaVolume: MediaVolume
+    private val volumeRestoreHandler = Handler(Looper.getMainLooper())
+    private val restoreVolume = Runnable {
+        try {
+            mediaVolume.restore()
+            updateVolumeDisplay()
+        } catch (e: RuntimeException) {
+            mediaVolume.cancelRestore()
+            Log.e(TAG, "恢复音量失败", e)
+        }
+    }
+
     private lateinit var imageBedUploadService: HttpImageBedService
     private lateinit var imageUrlManager: ImageUrlManager
     private lateinit var soundEffectManager: SoundEffectManager
@@ -125,33 +132,15 @@ class CameraFragment : Fragment() {
     /** Volume change receiver */
     private val volumeChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == "android.media.VOLUME_CHANGED_ACTION") {
-                val newVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                
-                // 如果正在恢复音量，忽略这次变化
-                if (isRestoringVolume) {
-                    Log.d(TAG, "忽略音量恢复操作: $newVolume")
-                    currentVolume = newVolume
-                    updateVolumeDisplay()
-                    return
-                }
-                
-                // 只有当音量真正改变时才触发拍摄
-                if (newVolume != currentVolume) {
-                    Log.d(TAG, "检测到音量变化: $currentVolume -> $newVolume")
-                    
-                    // 保存拍摄前的音量
-                    previousVolume = currentVolume
-                    currentVolume = newVolume
-                    updateVolumeDisplay()
-                    
-                    // 拍摄照片
-                    takePicture()
-                    
-                    // 延迟恢复音量
-                    scheduleVolumeRestore()
-                }
+            if (intent.action != "android.media.VOLUME_CHANGED_ACTION") return
+            if (!mediaVolume.observeChange()) return
+
+            updateVolumeDisplay()
+            if (AnimationConfig.ENABLE_VOLUME_RESTORE) {
+                volumeRestoreHandler.removeCallbacks(restoreVolume)
+                volumeRestoreHandler.postDelayed(restoreVolume, AnimationConfig.VOLUME_RESTORE_DELAY)
             }
+            takePicture()
         }
     }
 
@@ -201,8 +190,8 @@ class CameraFragment : Fragment() {
         soundEffectManager.release()
         
         // Cancel volume restore and cleanup
-        cancelVolumeRestore()
-        volumeRestoreHandler = null
+        volumeRestoreHandler.removeCallbacks(restoreVolume)
+        mediaVolume.cancelRestore()
     }
 
     override fun onCreateView(
@@ -239,8 +228,11 @@ class CameraFragment : Fragment() {
         mediaStoreUtils = MediaStoreUtils(requireContext())
         
         // Initialize AudioManager and volume monitoring
-        audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        mediaVolume = MediaVolume(
+            read = { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) },
+            write = { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, it, 0) }
+        )
         
         // Register volume change receiver
         val volumeFilter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
@@ -523,67 +515,7 @@ class CameraFragment : Fragment() {
 
     /** Update volume display */
     private fun updateVolumeDisplay() {
-        cameraUiContainerBinding?.volumeDisplay?.text = "音量: $currentVolume"
-    }
-    
-    /** 安排音量恢复 */
-    private fun scheduleVolumeRestore() {
-        // 检查是否启用音量恢复功能
-        if (!AnimationConfig.ENABLE_VOLUME_RESTORE) {
-            Log.d(TAG, "音量恢复功能已禁用")
-            return
-        }
-        
-        // 取消之前的恢复任务
-        volumeRestoreHandler?.removeCallbacksAndMessages(null)
-        
-        // 创建新的Handler如果不存在
-        if (volumeRestoreHandler == null) {
-            volumeRestoreHandler = android.os.Handler(android.os.Looper.getMainLooper())
-        }
-        
-        // 使用配置的延迟时间恢复音量
-        volumeRestoreHandler?.postDelayed({
-            restoreVolume()
-        }, AnimationConfig.VOLUME_RESTORE_DELAY)
-        
-        Log.d(TAG, "已安排音量恢复: $currentVolume -> $previousVolume (延迟${AnimationConfig.VOLUME_RESTORE_DELAY}ms)")
-    }
-    
-    /** 恢复音量到拍摄前的数值 */
-    private fun restoreVolume() {
-        if (previousVolume != currentVolume) {
-            try {
-                // 设置恢复标志，防止触发拍摄
-                isRestoringVolume = true
-                
-                Log.d(TAG, "开始恢复音量: $currentVolume -> $previousVolume")
-                
-                // 恢复音量
-                audioManager.setStreamVolume(
-                    AudioManager.STREAM_MUSIC,
-                    previousVolume,
-                    0  // 不显示音量UI
-                )
-                
-                // 延迟重置标志，确保音量变化事件已处理
-                volumeRestoreHandler?.postDelayed({
-                    isRestoringVolume = false
-                    Log.d(TAG, "音量恢复完成")
-                }, 200)
-                
-            } catch (e: Exception) {
-                Log.e(TAG, "恢复音量失败", e)
-                isRestoringVolume = false
-            }
-        }
-    }
-    
-    /** 取消音量恢复 */
-    private fun cancelVolumeRestore() {
-        volumeRestoreHandler?.removeCallbacksAndMessages(null)
-        isRestoringVolume = false
-        Log.d(TAG, "已取消音量恢复")
+        cameraUiContainerBinding?.volumeDisplay?.text = "音量: ${mediaVolume.current}"
     }
     
     /** Toggle black overlay visibility */
