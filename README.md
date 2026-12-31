@@ -1,24 +1,31 @@
-# CameraXbasic
+# ![CameraXbasic · Historical Android sample](.github/banner.svg)
 
-This historical Android sample demonstrates camera capture with CameraX in Kotlin and [image uploads](IMAGE_BED_UPLOAD_IMPLEMENTATION.md).
+**English** · [简体中文](README.zh-CN.md)
 
-Looking for the current [InKCre apps](https://github.com/InKCre/.github/blob/main/profile/README.md#project-structure)? Start with the [web app and browser extension](https://github.com/InKCre/impl-ts) or [InKCre for Mac](https://github.com/InKCre/impl-swift).
+**Historical sample.** This Android project demonstrates camera capture with CameraX in Kotlin and [image uploads](IMAGE_BED_UPLOAD_IMPLEMENTATION.md).
+
+[Current InKCre apps and SDKs](https://github.com/InKCre/.github/blob/main/profile/README.md#project-structure) · [Web app and clipper](https://github.com/InKCre/impl-ts) · [InKCre for Mac](https://github.com/InKCre/impl-swift)
+
+If you are maintaining the sample, start with the build and tests below. For work on the current apps, follow the development guide in the relevant repository.
 
 ## Build
 
-To build the app directly from the command line, run:
+Build from the command line.
+
 ```sh
 ./gradlew assembleDebug
 ```
 
 ## Test
 
-Unit testing and instrumented device testing share the same code. To test the app using Robolectric, no device required, run:
+Run the unit tests with Robolectric, without a device.
+
 ```sh
 ./gradlew test
 ```
 
-To run the same tests in an Android device connected via ADB, run:
+Run instrumented tests on an Android device connected via ADB.
+
 ```sh
 ./gradlew connectedAndroidTest
 ```
