@@ -1,6 +1,8 @@
 # CameraXbasic
 
-CameraXbasic aims to demonstrate how to use CameraX APIs written in Kotlin.
+This historical Android sample demonstrates camera capture with CameraX in Kotlin and [image uploads](IMAGE_BED_UPLOAD_IMPLEMENTATION.md).
+
+Looking for the current [InKCre apps](https://github.com/InKCre/.github/blob/main/profile/README.md#project-structure)? Start with the [web app and browser extension](https://github.com/InKCre/impl-ts) or [InKCre for Mac](https://github.com/InKCre/impl-swift).
 
 ## Build
 
